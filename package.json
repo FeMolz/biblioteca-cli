@@ -5,10 +5,10 @@
   "main": "main.js",
   "type": "module",
   "bin": {
-    "OPENLIB": "/main.js"
+    "OPENLIB": "./main.js"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test"
   },
   "author": "Felipe Molz",
   "license": "ISC",
@@ -22,5 +22,8 @@
   "bugs": {
     "url": "https://github.com/FeMolz/biblioteca-cli/issues"
   },
-  "homepage": "https://github.com/FeMolz/biblioteca-cli#readme"
+  "homepage": "https://github.com/FeMolz/biblioteca-cli#readme",
+  "dependencies": {
+    "chalk": "^6.0.1"
+  }
 }

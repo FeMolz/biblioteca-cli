@@ -35,8 +35,6 @@ Uma biblioteca pessoal rápida e leve que roda direto no terminal. Use o OPENLIB
 
    O comando não depende da pasta atual do terminal.
 
-> **Atenção:** nesta cópia do repositório, a CLI ainda não está disponível como comando executável. `npm link` sozinho não habilita `OPENLIB`; os exemplos a seguir descrevem a interface prevista para a V1.
-
 ## 📖 Primeiros passos
 
 Ao iniciar, você verá o prompt `openlib> `. Digite um comando e pressione Enter. Nos exemplos abaixo, as linhas de prompt e resposta representam uma sessão interativa:
@@ -46,32 +44,52 @@ openlib> ADD
 Título: Duna
 Autor: Frank Herbert
 Editora: Aleph
+Número de páginas: 680
+Ano de leitura: 2026
+Data de lançamento: 1965
 Livro cadastrado.
 
 openlib> ADD O Hobbit
 Autor: J. R. R. Tolkien
 Editora: HarperCollins
+Número de páginas:
+Ano de leitura:
+Data de lançamento:
 Livro cadastrado.
 
 openlib> SHOW
-Título       Autor             Editora
-Duna         Frank Herbert     Aleph
-O Hobbit     J. R. R. Tolkien  HarperCollins
+Título    Autor
+Duna      Frank Herbert
+O Hobbit  J. R. R. Tolkien
+
+openlib> FILTER 2026
+Livros encontrados para "2026":
+- Duna
+
+openlib> FILTER Frank Herbert
+Livros encontrados para "Frank Herbert":
+- Duna
 
 openlib> INFO O Hobbit
 Título: O Hobbit
 Autor: J. R. R. Tolkien
 Editora: HarperCollins
+Número de páginas: -
+Ano de leitura: -
+Data de lançamento: -
 
 openlib> EDIT O Hobbit
 Título [O Hobbit]:
 Autor [J. R. R. Tolkien]: Tolkien
 Editora [HarperCollins]: -
+Número de páginas []: 310
+Ano de leitura []: 2026
+Data de lançamento []: 1937
 Livro atualizado.
 
 openlib> ADD
 Título: :cancel
-Operação cancelada.
+Operação cancelada pelo usuário.
 
 openlib> DEL O Hobbit
 Livro "O Hobbit" removido.
@@ -79,15 +97,16 @@ Livro "O Hobbit" removido.
 openlib> QUIT
 ```
 
-Durante a edição, pressione **Enter** para manter o valor atual ou digite **-** para apagar o campo. Para interromper qualquer ação durante uma pergunta, digite `:cancel`; você volta ao prompt sem salvar aquela alteração.
+No `ADD`, apenas o **Título** é obrigatório; os campos opcionais (`Autor`, `Editora`, `Número de páginas`, `Ano de leitura` e `Data de lançamento`) podem ser pulados pressionando **Enter** e ficam salvos como vazios até uma futura edição. Durante a edição (`EDIT`), pressione **Enter** para manter o valor atual ou digite **-** para apagar o campo. Para interromper qualquer ação durante uma pergunta, digite `:cancel`; você volta ao prompt sem salvar aquela alteração.
 
 ## ⚡ Guia rápido de comandos
 
 | Comando | O que faz | Exemplo |
 | --- | --- | --- |
-| `ADD` | Adiciona um livro; sem título na linha, pergunta título, autor e editora. | `ADD` ou `ADD O Hobbit` |
+| `ADD` | Adiciona um livro (campos opcionais podem ser pulados com Enter). | `ADD` ou `ADD O Hobbit` |
 | `SHOW` | Lista o acervo ou procura livros pelo título. | `SHOW` ou `SHOW Duna` |
-| `INFO` | Mostra os detalhes de um livro. | `INFO O Hobbit` |
+| `FILTER` | Lista os títulos dos livros filtrados por ano/data de leitura ou nome do autor. | `FILTER 2026` ou `FILTER William Gibson` |
+| `INFO` | Mostra todos os detalhes de um livro. | `INFO O Hobbit` |
 | `EDIT` | Edita um livro cadastrado. | `EDIT O Hobbit` |
 | `DEL` | Remove um ou mais livros. | `DEL O Hobbit` |
 | `HELP` | Exibe a ajuda dos comandos. | `HELP` |

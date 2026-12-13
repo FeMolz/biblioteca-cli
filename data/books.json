@@ -1,1 +1,29 @@
-[]
+[
+  {
+    "id": "4294f882-7bf5-4388-9555-0637b8697069",
+    "titulo": "Neuromancer",
+    "autor": "William Gibson",
+    "editora": "Aleph",
+    "paginas": "319",
+    "anoLeitura": "2026",
+    "dataLancamento": "1991"
+  },
+  {
+    "id": "be21eaad-fc01-4d5c-9f4b-dc0194eeb386",
+    "titulo": "História do Ateísmo",
+    "autor": "Georges Minois",
+    "editora": "Unesp",
+    "paginas": "",
+    "anoLeitura": "",
+    "dataLancamento": ""
+  },
+  {
+    "id": "faccfa2b-bc7b-44ea-8c5e-4df122fbc49d",
+    "titulo": "A Posição do Homem no Cosmos",
+    "autor": "Max Scheler",
+    "editora": "Cântico",
+    "paginas": "114",
+    "anoLeitura": "2027",
+    "dataLancamento": "1928"
+  }
+]

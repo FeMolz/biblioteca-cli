@@ -23,7 +23,7 @@ Depois, inicie o programa pelo terminal:
 openlib
 ```
 
-O programa abre uma sessão interativa com o prompt `openlib> `. Os dados são locais e ficam em `data/livros.json`; o diretório `data/` não deve ser versionado. Para remover o link global, execute `npm unlink -g` na pasta do projeto.
+O programa abre uma sessão interativa com o prompt `openlib> `. Os dados são locais e ficam em `data/books.json`; o diretório `data/` não deve ser versionado. Para remover o link global, execute `npm unlink -g` na pasta do projeto.
 
 ## Comandos
 
@@ -55,9 +55,9 @@ Editora: HarperCollins
 Livro cadastrado.
 
 openlib> SHOW
-Título       Autor             Editora
-Duna         Frank Herbert     Aleph
-O Hobbit     J. R. R. Tolkien  HarperCollins
+Título       Autor
+Duna         Frank Herbert
+O Hobbit     J. R. R. Tolkien
 
 openlib> SHOW duna, O Hobbit
 openlib> INFO Duna

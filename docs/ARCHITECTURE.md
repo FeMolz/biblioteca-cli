@@ -9,7 +9,7 @@ OPENLIB é uma CLI interativa para manter uma biblioteca pessoal em um arquivo J
 ```text
 .
 |-- data/
-|   `-- livros.json
+|   `-- books.json
 |-- src/
 |   |-- cli/
 |   |   `-- parser.js
@@ -20,19 +20,19 @@ OPENLIB é uma CLI interativa para manter uma biblioteca pessoal em um arquivo J
 |   |-- models/
 |   |   `-- Book.js
 |   `-- services/
-|       `-- storageService.js
-`-- index.js
+|       `-- storageServices.js
+`-- main.js
 ```
 
 | Componente | Responsabilidade |
 | --- | --- |
-| `index.js` | Entry point executável com shebang `#!/usr/bin/env node`; inicializa `node:readline/promises`, mantém o REPL `openlib> ` e coordena a entrada e saída do terminal. |
+| `main.js` | Entry point executável com shebang `#!/usr/bin/env node`; inicializa `node:readline/promises`, mantém o REPL `openlib> ` e coordena a entrada e saída do terminal. |
 | `src/cli/parser.js` | Separa o comando dos argumentos, normaliza o comando para comparação case-insensitive e roteia a solicitação ao controller. Trata a sintaxe das listas delimitadas por vírgula. |
 | `src/controllers/bookController.js` | Valida tipos e argumentos, aplica regras de negócio, coordena operações com modelos e armazenamento e retorna resultados ou erros adequados à CLI. |
 | `src/models/Book.js` | Representa um livro e seu comportamento de domínio por meio de `isEmpty()` e `getNormalized()`. |
-| `src/services/storageService.js` | Lê e grava `data/livros.json` de forma assíncrona usando `node:fs/promises`; resolve o caminho absoluto a partir de `import.meta.url`, cria o arquivo quando recebe `ENOENT` e hidrata registros em instâncias de `Book`. |
+| `src/services/storageServices.js` | Lê e grava `data/books.json` de forma assíncrona usando `node:fs/promises`; resolve o caminho absoluto a partir de `import.meta.url`, cria o arquivo quando recebe `ENOENT` e hidrata registros em instâncias de `Book`. |
 | `src/constants/errors.js` | Expõe o catálogo centralizado e imutável de mensagens de erro e avisos com `Object.freeze`. |
-| `data/livros.json` | Persistência local do acervo. O arquivo é inicializado automaticamente quando ainda não existe. |
+| `data/books.json` | Persistência local do acervo. O arquivo é inicializado automaticamente quando ainda não existe. |
 
 ## Fluxo de dados
 
@@ -63,7 +63,7 @@ OPENLIB é uma CLI interativa para manter uma biblioteca pessoal em um arquivo J
            |
            v
 +---------------------+
-| data/livros.json    | persistência local
+| data/books.json     | persistência local
 +---------------------+
 ```
 
@@ -78,16 +78,19 @@ Cada registro persistido contém somente os seguintes campos:
   "id": "UUIDv4",
   "titulo": "String",
   "autor": "String",
-  "editora": "String"
+  "editora": "String",
+  "paginas": "String",
+  "anoLeitura": "String",
+  "dataLancamento": "String"
 }
 ```
 
 - `id` é gerado com `randomUUID` de `node:crypto` e funciona como chave primária interna. A edição localiza o registro por esse identificador, evitando depender do título mutável.
-- `titulo` é obrigatório para cadastro; `autor` e `editora` podem ser strings vazias.
+- `titulo` é obrigatório para cadastro; `autor`, `editora`, `paginas`, `anoLeitura` e `dataLancamento` são opcionais e salvos como `""` quando pulados com Enter.
 - Não existem campos de status ou categoria na V1.
 - A normalização usada em comparações e buscas de título é `trim().toLowerCase()`. Ela ignora caixa e espaços nas extremidades, sem alterar a grafia preservada no JSON.
 - `Book.getNormalized()` fornece a representação normalizada necessária às comparações; a apresentação e a persistência mantêm os valores originais digitados.
-- `Book.isEmpty()` permite identificar a condição de remoção automática no fluxo de edição: todos os três campos de conteúdo vazios.
+- `Book.isEmpty()` permite identificar a condição de remoção automática no fluxo de edição: todos os seis campos de conteúdo vazios.
 
 ## Inicialização, REPL e cancelamento
 
@@ -99,9 +102,10 @@ Comandos que precisam de dados podem solicitar valores em prompts sequenciais. E
 
 | Comando | Parâmetros | Comportamento |
 | --- | --- | --- |
-| `ADD` | Opcional: `<título>` | Sem parâmetro, solicita título, autor e editora. Com título, valida a duplicidade antes dos prompts de autor e editora. Cadastra exatamente um livro por execução. Título não pode ficar em branco; autor e editora podem. |
-| `EDIT` | Obrigatório: `<título>` | Localiza o livro e solicita título, autor e editora em sequência, exibindo o valor atual. Enter mantém o valor atual e `-` substitui o valor por `""`. Rejeita título duplicado. Se os três campos ficarem vazios ao salvar, remove o registro e emite `DELETED_NO_PARAM`. |
-| `SHOW` | Opcional: `<título1>, <título2>, ...` | Sem parâmetros, lista todos os registros, preferencialmente em tabela; se o acervo estiver vazio, emite `EMPTY_LIBRARY`. Com parâmetros, exibe os livros encontrados. |
+| `ADD` | Opcional: `<título>` | Sem parâmetro, solicita título, autor, editora, número de páginas, ano de leitura e data de lançamento. Com título, valida a duplicidade antes dos prompts opcionais. Pressionar Enter nos campos opcionais salva como `""`. |
+| `EDIT` | Obrigatório: `<título>` | Localiza o livro e solicita título e campos opcionais em sequência, exibindo o valor atual. Enter mantém o valor atual e `-` substitui o valor por `""`. Rejeita título duplicado. Se todos os campos ficarem vazios ao salvar, remove o registro e emite `DELETED_NO_PARAM`. |
+| `SHOW` | Opcional: `<título1>, <título2>, ...` | Sem parâmetros, lista todos os registros em tabela; se o acervo estiver vazio, emite `EMPTY_LIBRARY`. Com parâmetros, exibe os livros encontrados. |
+| `FILTER` | Obrigatório: `<ano/data\|autor>` | Lista todos os títulos cadastrados que correspondem ao ano/data de leitura ou ao nome do autor informado. |
 | `DEL` | Um ou mais títulos separados por vírgula | Exige ao menos um título e remove os registros correspondentes. |
 | `INFO` | Obrigatório: `<título>` | Exibe todos os campos do livro localizado. |
 | `HELP` | Nenhum | Mostra comandos e exemplos de sintaxe. |
