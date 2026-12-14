@@ -25,5 +25,7 @@ export const ERROR_MSG = Object.freeze({
 
     STORAGE_READ_FAIL: 'Erro crítico: O arquivo de dados está corrompido.',
     STORAGE_WRITE_FAIL: 'Erro crítico: Não foi possível salvar os dados no disco.',
+    STORAGE_PERMISSION_FAIL: (targetPath) =>
+        `Erro crítico: Sem permissão para acessar "${targetPath}". Defina OPENLIB_DATA_DIR para uma pasta com permissão de escrita.`,
 });
 

@@ -7,6 +7,7 @@ import { Book } from '../src/models/Book.js';
 import { ERROR_MSG } from '../src/constants/errors.js';
 import {
   loadBooks,
+  resolveDataFilePath,
   saveBooks,
   StorageError,
 } from '../src/services/storageServices.js';
@@ -103,6 +104,113 @@ describe('Persistência de Livros (storageService)', () => {
     await assert.rejects(
       () => saveBooks([], dir),
       (err) => err instanceof StorageError && err.message === ERROR_MSG.STORAGE_WRITE_FAIL
+    );
+  });
+
+  it('deve resolver caminhos de usuário graváveis para Windows, macOS, Linux e OPENLIB_DATA_DIR', () => {
+    assert.equal(
+      resolveDataFilePath({
+        platform: 'win32',
+        env: { LOCALAPPDATA: 'C:\\Users\\Ana\\AppData\\Local' },
+        homedir: 'C:\\Users\\Ana',
+      }),
+      'C:\\Users\\Ana\\AppData\\Local\\openlib\\books.json'
+    );
+
+    assert.equal(
+      resolveDataFilePath({
+        platform: 'win32',
+        env: {},
+        homedir: 'C:\\Users\\Ana',
+      }),
+      'C:\\Users\\Ana\\AppData\\Local\\openlib\\books.json'
+    );
+
+    assert.equal(
+      resolveDataFilePath({
+        platform: 'darwin',
+        env: {},
+        homedir: '/Users/ana',
+      }),
+      '/Users/ana/Library/Application Support/openlib/books.json'
+    );
+
+    assert.equal(
+      resolveDataFilePath({
+        platform: 'linux',
+        env: {},
+        homedir: '/home/ana',
+      }),
+      '/home/ana/.local/share/openlib/books.json'
+    );
+
+    assert.equal(
+      resolveDataFilePath({
+        platform: 'linux',
+        env: { XDG_DATA_HOME: '/custom/xdg' },
+        homedir: '/home/ana',
+      }),
+      '/custom/xdg/openlib/books.json'
+    );
+
+    assert.equal(
+      resolveDataFilePath({
+        platform: 'linux',
+        env: { XDG_DATA_HOME: 'relative/path' },
+        homedir: '/home/ana',
+      }),
+      '/home/ana/.local/share/openlib/books.json'
+    );
+
+    assert.equal(
+      resolveDataFilePath({
+        platform: 'linux',
+        env: { OPENLIB_DATA_DIR: '/var/lib/meu-openlib' },
+        homedir: '/home/ana',
+      }),
+      '/var/lib/meu-openlib/books.json'
+    );
+  });
+
+  it('deve rejeitar caminhos inválidos com caractere nulo ou vazios', async () => {
+    await assert.rejects(
+      () => loadBooks(''),
+      (err) => err instanceof StorageError && err.message === ERROR_MSG.STORAGE_READ_FAIL
+    );
+
+    await assert.rejects(
+      () => saveBooks([], 'books\0.json'),
+      (err) => err instanceof StorageError && err.message === ERROR_MSG.STORAGE_WRITE_FAIL
+    );
+  });
+
+  it('deve informar erro específico quando faltar permissão de leitura ou escrita', async (t) => {
+    const filePath = await createTempFilePath('protected/books.json');
+    const permissionError = Object.assign(new Error('Permission denied'), {
+      code: 'EACCES',
+    });
+
+    t.mock.method(fs, 'mkdir', async () => {
+      throw permissionError;
+    });
+
+    await assert.rejects(
+      () => saveBooks([], filePath),
+      (err) =>
+        err instanceof StorageError &&
+        err.message === ERROR_MSG.STORAGE_PERMISSION_FAIL(filePath)
+    );
+
+    t.mock.restoreAll();
+    t.mock.method(fs, 'readFile', async () => {
+      throw permissionError;
+    });
+
+    await assert.rejects(
+      () => loadBooks(filePath),
+      (err) =>
+        err instanceof StorageError &&
+        err.message === ERROR_MSG.STORAGE_PERMISSION_FAIL(filePath)
     );
   });
 });

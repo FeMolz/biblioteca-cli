@@ -174,22 +174,54 @@ export async function runCli({
   return exitCode;
 }
 
+function isSeaBinary() {
+  try {
+    const sea = process.getBuiltinModule?.('sea');
+    return Boolean(sea?.isSea?.());
+  } catch {
+    return false;
+  }
+}
+
+function getCurrentEntryPath() {
+  if (typeof __filename === 'string') {
+    return __filename;
+  }
+
+  if (
+    typeof import.meta !== 'undefined' &&
+    typeof import.meta.url === 'string'
+  ) {
+    return fileURLToPath(import.meta.url);
+  }
+
+  return null;
+}
+
 function isDirectExecution() {
+  if (isSeaBinary()) return true;
   if (!process.argv[1]) return false;
 
+  const currentEntryPath = getCurrentEntryPath();
+  if (!currentEntryPath) return false;
+
   try {
-    return (
-      realpathSync(process.argv[1]) ===
-      realpathSync(fileURLToPath(import.meta.url))
-    );
+    return realpathSync(process.argv[1]) === realpathSync(currentEntryPath);
   } catch {
     return false;
   }
 }
 
 if (isDirectExecution()) {
-  const exitCode = await runCli();
-  if (exitCode !== 0) {
-    process.exitCode = exitCode;
-  }
+  runCli().then(
+    (exitCode) => {
+      if (exitCode !== 0) {
+        process.exitCode = exitCode;
+      }
+    },
+    (error) => {
+      console.error(error?.message || String(error));
+      process.exitCode = 1;
+    }
+  );
 }

@@ -5,6 +5,7 @@
   "main": "main.js",
   "type": "module",
   "bin": {
+    "openlib": "./main.js",
     "OPENLIB": "./main.js"
   },
   "scripts": {
