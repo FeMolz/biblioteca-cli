@@ -1,0 +1,122 @@
+name: Release OPENLIB
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - run: npm ci
+      - run: npm test
+
+  build:
+    name: Build SEA (${{ matrix.target }})
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows-x64
+            binary: dist/openlib.exe
+            asset_name: openlib-windows-x64.exe
+            archive: false
+          - os: ubuntu-latest
+            target: linux-x64
+            binary: dist/openlib
+            asset_name: openlib-linux-x64.tar.gz
+            archive: true
+          - os: macos-latest
+            target: macos-arm64
+            binary: dist/openlib
+            asset_name: openlib-macos-arm64.tar.gz
+            archive: true
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - run: npm ci
+
+      - name: Gerar executável Node SEA
+        run: node scripts/build-sea.mjs --require-unsign
+
+      - name: Smoke test do executável (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tmp = Join-Path $env:RUNNER_TEMP "openlib-smoke"
+          $env:OPENLIB_DATA_DIR = $tmp
+          $out = "SHOW`nQUIT" | .\dist\openlib.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path (Join-Path $tmp "books.json"))) {
+            throw "books.json não foi criado no smoke test."
+          }
+
+      - name: Smoke test do executável (Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          tmp="$(mktemp -d)"
+          OPENLIB_DATA_DIR="$tmp" printf "SHOW\nQUIT\n" | ./dist/openlib
+          test -f "$tmp/books.json"
+
+      - name: Preparar asset da release (Windows)
+        if: matrix.archive == false
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Copy-Item "${{ matrix.binary }}" "release-assets/${{ matrix.asset_name }}"
+
+      - name: Compactar asset da release (Linux/macOS)
+        if: matrix.archive == true
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          tar -C dist -czf "release-assets/${{ matrix.asset_name }}" "$(basename "${{ matrix.binary }}")"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-${{ matrix.target }}
+          path: release-assets/${{ matrix.asset_name }}
+          if-no-files-found: error
+
+  release:
+    name: Publicar GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Gerar checksums SHA-256
+        working-directory: release-assets
+        run: sha256sum * > checksums.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
