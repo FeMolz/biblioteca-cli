@@ -4,7 +4,18 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { parseInput } from './src/cli/parser.js';
 import { defaultTheme } from './src/cli/theme.js';
+import {
+  playTextAnimation,
+  renderBanner,
+  withSpinner,
+} from './src/cli/effects.js';
+import {
+  confirmAction,
+  isInteractiveTerminal,
+  runInteractiveMenu,
+} from './src/cli/interactive.js';
 import { executeCommand } from './src/controllers/bookController.js';
+import * as defaultStorage from './src/services/storageServices.js';
 import { StorageError } from './src/services/storageServices.js';
 
 function createStreamLogger(output) {
@@ -25,52 +36,68 @@ function isReadlineTerminatedError(error) {
  * Cria uma interface de leitura compatível com terminal interativo e streams em lote/pipe.
  */
 function createPromptInterface(input, output) {
-  const rl = readline.createInterface({
-    input,
-    output,
-    terminal: Boolean(input.isTTY),
-  });
   const lineQueue = [];
   let pendingWaiter = null;
+  let rl = null;
   let closed = false;
+  let suspended = false;
 
-  rl.on('line', (line) => {
-    if (pendingWaiter) {
-      const { resolve } = pendingWaiter;
-      pendingWaiter = null;
-      resolve(line);
+  const ensureInterface = () => {
+    if (rl || closed) {
       return;
     }
 
-    lineQueue.push(line);
-  });
+    suspended = false;
+    rl = readline.createInterface({
+      input,
+      output,
+      terminal: Boolean(input.isTTY),
+    });
 
-  rl.on('close', () => {
-    closed = true;
-    if (pendingWaiter) {
-      const { reject } = pendingWaiter;
-      pendingWaiter = null;
-      const err = new Error('Readline interface closed');
-      err.code = 'ERR_USE_AFTER_CLOSE';
-      reject(err);
-    }
-  });
+    rl.on('line', (line) => {
+      if (pendingWaiter) {
+        const { resolve } = pendingWaiter;
+        pendingWaiter = null;
+        resolve(line);
+        return;
+      }
 
-  rl.on('SIGINT', () => {
-    if (pendingWaiter) {
-      const { reject } = pendingWaiter;
-      pendingWaiter = null;
-      const err = new Error('Operation aborted');
-      err.name = 'AbortError';
-      reject(err);
-      return;
-    }
+      lineQueue.push(line);
+    });
 
-    rl.close();
-  });
+    rl.on('close', () => {
+      if (suspended) {
+        return;
+      }
+
+      closed = true;
+      if (pendingWaiter) {
+        const { reject } = pendingWaiter;
+        pendingWaiter = null;
+        const err = new Error('Readline interface closed');
+        err.code = 'ERR_USE_AFTER_CLOSE';
+        reject(err);
+      }
+    });
+
+    rl.on('SIGINT', () => {
+      if (pendingWaiter) {
+        const { reject } = pendingWaiter;
+        pendingWaiter = null;
+        const err = new Error('Operation aborted');
+        err.name = 'AbortError';
+        reject(err);
+        return;
+      }
+
+      rl.close();
+    });
+  };
 
   return {
     async question(promptText) {
+      ensureInterface();
+
       if (lineQueue.length > 0) {
         output.write(promptText);
         return lineQueue.shift();
@@ -90,10 +117,25 @@ function createPromptInterface(input, output) {
       });
     },
 
+    suspend() {
+      if (!rl) {
+        return;
+      }
+
+      suspended = true;
+      const activeRl = rl;
+      rl = null;
+      activeRl.close();
+    },
+
     close() {
       if (!closed) {
         closed = true;
-        rl.close();
+        suspended = false;
+        if (rl) {
+          rl.close();
+          rl = null;
+        }
       }
     },
   };
@@ -105,9 +147,10 @@ function createPromptInterface(input, output) {
 export async function runCli({
   input = process.stdin,
   output = process.stdout,
-  storage,
+  storage = defaultStorage,
   logger,
   theme = defaultTheme,
+  interactive = isInteractiveTerminal(input, output),
 } = {}) {
   const activeLogger =
     logger ?? (output === process.stdout ? console : createStreamLogger(output));
@@ -121,13 +164,60 @@ export async function runCli({
     prompt.close();
   };
 
-  if (input.isTTY && output.isTTY) {
-    activeLogger.log(
-      `${theme.label('OPENLIB')} ${theme.muted('— Biblioteca Pessoal CLI (digite HELP para ajuda)')}`
-    );
-  }
+  const showBanner = () => {
+    activeLogger.log(renderBanner('OPENLIB', theme));
+  };
+
+  const runWithExclusiveStdin = async (action) => {
+    prompt.suspend();
+    return action();
+  };
+
+  const ui = interactive
+    ? {
+        showBanner,
+        withSpinner: (text, task, options = {}) =>
+          withSpinner(text, task, {
+            interactive: true,
+            stream: output,
+            ...options,
+          }),
+        confirm: (message) =>
+          runWithExclusiveStdin(() => confirmAction(message)),
+        runMenu: (menuDeps) =>
+          runWithExclusiveStdin(() => runInteractiveMenu(menuDeps)),
+      }
+    : undefined;
 
   try {
+    if (interactive) {
+      showBanner();
+      await playTextAnimation(
+        'Biblioteca Pessoal CLI — digite MENU ou HELP para começar',
+        {
+          effect: 'rainbow',
+          durationMs: 900,
+          speed: 1.5,
+          interactive: true,
+          logger: activeLogger,
+        }
+      );
+
+      try {
+        await ui.withSpinner(
+          'Inicializando biblioteca...',
+          () => storage.loadBooks(),
+          { minDurationMs: 300 }
+        );
+      } catch (error) {
+        if (error instanceof StorageError) {
+          activeLogger.error(theme.error(error.message));
+          return 1;
+        }
+        activeLogger.error(theme.error(error?.message || String(error)));
+      }
+    }
+
     while (isRunning) {
       let line;
       try {
@@ -156,6 +246,8 @@ export async function runCli({
           storage,
           logger: activeLogger,
           theme,
+          ui,
+          interactive,
         });
       } catch (error) {
         if (error instanceof StorageError) {
@@ -166,6 +258,16 @@ export async function runCli({
 
         activeLogger.error(theme.error(error?.message || String(error)));
       }
+    }
+
+    if (interactive && exitCode === 0) {
+      await playTextAnimation('Até a próxima leitura!', {
+        effect: 'rainbow',
+        durationMs: 650,
+        speed: 2,
+        interactive: true,
+        logger: activeLogger,
+      });
     }
   } finally {
     prompt.close();

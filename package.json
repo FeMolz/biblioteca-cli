@@ -26,7 +26,12 @@
   },
   "homepage": "https://github.com/FeMolz/biblioteca-cli#readme",
   "dependencies": {
-    "chalk": "^6.0.1"
+    "chalk": "^6.0.1",
+    "chalk-animation": "^2.0.3",
+    "figlet": "^1.13.0",
+    "gradient-string": "^3.0.0",
+    "inquirer": "^14.3.2",
+    "nanospinner": "^1.2.2"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

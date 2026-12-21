@@ -158,12 +158,21 @@ function formatBookDetails(book, theme) {
   ].join('\n');
 }
 
-async function handleAdd(args, { rl, storage, logger, theme }) {
+async function runWithSpinner(ui, text, task, options) {
+  if (typeof ui?.withSpinner === 'function') {
+    return ui.withSpinner(text, task, options);
+  }
+  return task();
+}
+
+async function handleAdd(args, { rl, storage, logger, theme, ui }) {
   if (!validateSingleParam('ADD', args, { required: false }, { logger, theme })) {
     return;
   }
 
-  const books = await storage.loadBooks();
+  const books = await runWithSpinner(ui, 'Carregando biblioteca...', () =>
+    storage.loadBooks()
+  );
   let titulo = '';
 
   if (args.length === 1) {
@@ -198,16 +207,20 @@ async function handleAdd(args, { rl, storage, logger, theme }) {
     ...optionalResult.values,
   });
 
-  await storage.saveBooks([...books, newBook]);
+  await runWithSpinner(ui, 'Salvando livro...', () =>
+    storage.saveBooks([...books, newBook])
+  );
   logger.log(theme.success('Livro cadastrado.'));
 }
 
-async function handleEdit(args, { rl, storage, logger, theme }) {
+async function handleEdit(args, { rl, storage, logger, theme, ui }) {
   if (!validateSingleParam('EDIT', args, { required: true }, { logger, theme })) {
     return;
   }
 
-  const books = await storage.loadBooks();
+  const books = await runWithSpinner(ui, 'Carregando biblioteca...', () =>
+    storage.loadBooks()
+  );
   const bookIndex = findBookIndexByTitle(books, args[0]);
 
   if (bookIndex === -1) {
@@ -244,7 +257,9 @@ async function handleEdit(args, { rl, storage, logger, theme }) {
 
   if (updatedBook.isEmpty()) {
     const remainingBooks = books.filter((book) => book.id !== currentBook.id);
-    await storage.saveBooks(remainingBooks);
+    await runWithSpinner(ui, 'Removendo livro vazio...', () =>
+      storage.saveBooks(remainingBooks)
+    );
     logger.log(theme.warning(ERROR_MSG.DELETED_NO_PARAM(currentBook.titulo)));
     return;
   }
@@ -258,12 +273,16 @@ async function handleEdit(args, { rl, storage, logger, theme }) {
     idx === bookIndex ? updatedBook : book
   );
 
-  await storage.saveBooks(updatedBooks);
+  await runWithSpinner(ui, 'Salvando alterações...', () =>
+    storage.saveBooks(updatedBooks)
+  );
   logger.log(theme.success('Livro atualizado.'));
 }
 
-async function handleShow(args, { storage, logger, theme }) {
-  const books = await storage.loadBooks();
+async function handleShow(args, { storage, logger, theme, ui }) {
+  const books = await runWithSpinner(ui, 'Carregando livros...', () =>
+    storage.loadBooks()
+  );
 
   if (args.length === 0) {
     if (books.length === 0) {
@@ -296,7 +315,7 @@ async function handleShow(args, { storage, logger, theme }) {
   }
 }
 
-async function handleFilter(args, { storage, logger, theme }) {
+async function handleFilter(args, { storage, logger, theme, ui }) {
   if (args.length === 0) {
     logger.error(theme.error(ERROR_MSG.NO_FILTER_PARAM('FILTER')));
     return;
@@ -308,7 +327,9 @@ async function handleFilter(args, { storage, logger, theme }) {
   }
 
   const filterCriteria = args[0].trim();
-  const books = await storage.loadBooks();
+  const books = await runWithSpinner(ui, 'Filtrando acervo...', () =>
+    storage.loadBooks()
+  );
 
   if (books.length === 0) {
     logger.log(theme.warning(ERROR_MSG.EMPTY_LIBRARY));
@@ -330,13 +351,19 @@ async function handleFilter(args, { storage, logger, theme }) {
   }
 }
 
-async function handleDel(args, { storage, logger, theme }) {
+async function handleDel(
+  args,
+  { storage, logger, theme, ui, interactive, skipConfirm }
+) {
   if (args.length === 0) {
     logger.error(theme.error(ERROR_MSG.NO_PARAM('DEL')));
     return;
   }
 
-  let remainingBooks = await storage.loadBooks();
+  let remainingBooks = await runWithSpinner(ui, 'Carregando biblioteca...', () =>
+    storage.loadBooks()
+  );
+  const matchedBooks = [];
   let hasChanges = false;
 
   for (const title of args) {
@@ -347,22 +374,41 @@ async function handleDel(args, { storage, logger, theme }) {
       continue;
     }
 
+    if (
+      interactive &&
+      !skipConfirm &&
+      typeof ui?.confirm === 'function'
+    ) {
+      const confirmed = await ui.confirm(`Remover "${targetBook.titulo}"?`);
+      if (!confirmed) {
+        logger.log(theme.warning(ERROR_MSG.ACTION_CANCELED));
+        continue;
+      }
+    }
+
     remainingBooks = remainingBooks.filter((book) => book.id !== targetBook.id);
     hasChanges = true;
-    logger.log(theme.success(`Livro "${targetBook.titulo}" removido.`));
+    matchedBooks.push(targetBook.titulo);
   }
 
   if (hasChanges) {
-    await storage.saveBooks(remainingBooks);
+    await runWithSpinner(ui, 'Removendo livro(s)...', () =>
+      storage.saveBooks(remainingBooks)
+    );
+    for (const removedTitle of matchedBooks) {
+      logger.log(theme.success(`Livro "${removedTitle}" removido.`));
+    }
   }
 }
 
-async function handleInfo(args, { storage, logger, theme }) {
+async function handleInfo(args, { storage, logger, theme, ui }) {
   if (!validateSingleParam('INFO', args, { required: true }, { logger, theme })) {
     return;
   }
 
-  const books = await storage.loadBooks();
+  const books = await runWithSpinner(ui, 'Buscando detalhes...', () =>
+    storage.loadBooks()
+  );
   const book = findBookByTitle(books, args[0]);
 
   if (!book) {
@@ -374,14 +420,20 @@ async function handleInfo(args, { storage, logger, theme }) {
 }
 
 function handleHelp(_, { logger, theme }) {
+  const title =
+    typeof theme.fadeAccent === 'function'
+      ? theme.fadeAccent('Comandos disponíveis:')
+      : theme.label('Comandos disponíveis:');
+
   const helpText = [
-    theme.label('Comandos disponíveis:'),
+    title,
     `  ${theme.command('ADD')} [título]                 Cadastra um livro (Enter pula campos opcionais)`,
     `  ${theme.command('EDIT')} <título>                Edita um livro (Enter mantém, "-" limpa)`,
     `  ${theme.command('SHOW')} [título1, título2...]   Lista todos os livros ou busca títulos`,
     `  ${theme.command('FILTER')} <ano/data|autor>      Lista títulos por data de leitura ou autor`,
     `  ${theme.command('DEL')} <título1, título2...>    Remove um ou mais livros`,
     `  ${theme.command('INFO')} <título>                Exibe detalhes de um livro`,
+    `  ${theme.command('MENU')}                         Abre o menu interativo com setas (inquirer)`,
     `  ${theme.command('HELP')}                         Exibe esta ajuda`,
     `  ${theme.command('CLEAR')}                        Limpa a tela do terminal`,
     `  ${theme.command('QUIT')}                         Encerra o programa`,
@@ -392,8 +444,32 @@ function handleHelp(_, { logger, theme }) {
   logger.log(helpText);
 }
 
-function handleClear(_, { logger }) {
+async function handleMenu(_, { storage, logger, theme, ui, quit }) {
+  if (typeof ui?.runMenu !== 'function') {
+    logger.log(
+      theme.warning('O modo MENU está disponível apenas em terminal interativo.')
+    );
+    return;
+  }
+
+  const outcome = await ui.runMenu({
+    storage,
+    logger,
+    theme,
+    ui,
+    executeCommand,
+  });
+
+  if (outcome === 'QUIT' && typeof quit === 'function') {
+    quit();
+  }
+}
+
+function handleClear(_, { logger, ui, interactive }) {
   logger.clear();
+  if (interactive && typeof ui?.showBanner === 'function') {
+    ui.showBanner();
+  }
 }
 
 function handleQuit(_, { quit }) {
@@ -409,6 +485,7 @@ const COMMANDS = Object.freeze({
   FILTER: handleFilter,
   DEL: handleDel,
   INFO: handleInfo,
+  MENU: handleMenu,
   HELP: handleHelp,
   CLEAR: handleClear,
   QUIT: handleQuit,
@@ -443,6 +520,9 @@ export async function executeCommand(parsedInput, context = {}) {
     storage: context.storage ?? defaultStorage,
     logger,
     theme,
+    ui: context.ui,
+    interactive: Boolean(context.interactive),
+    skipConfirm: Boolean(context.skipConfirm),
   };
 
   const handler = COMMANDS[command];
