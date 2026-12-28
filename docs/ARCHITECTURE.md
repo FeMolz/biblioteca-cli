@@ -1,77 +1,97 @@
-# Arquitetura OPENLIB — V1
+# Arquitetura — OPENLIB
 
-## Escopo
+> Procurando o guia de uso para usuários finais? Consulte o [README principal](../README.md).  
+> Procurando instruções de setup, testes e build? Consulte [docs/DEV.md](DEV.md).
 
-OPENLIB é uma CLI interativa para manter uma biblioteca pessoal em um arquivo JSON local. A V1 usa JavaScript com ES Modules e APIs nativas do Node.js, sem dependências externas. A arquitetura é em camadas, inspirada em MVC, com fluxo de dados unidirecional.
+## Visão geral e escopo
 
-## Estrutura de pastas
+O **OPENLIB** é uma aplicação CLI interativa para gerenciamento de biblioteca pessoal com persistência local em JSON. Desenvolvido em JavaScript (ES Modules) sobre Node.js, combina uma arquitetura em camadas inspirada em MVC — com fluxo de dados unidirecional e separação estrita de responsabilidades — a uma camada de interface rica para terminais interativos (TTY) e empacotamento como executável standalone via **Node.js Single Executable Applications (SEA)**.
+
+## Estrutura do projeto
 
 ```text
 .
-|-- data/
-|   `-- books.json
+|-- .github/
+|   `-- workflows/
+|       `-- release.yml        # Pipeline de CI, build SEA multiplataforma e GitHub Releases
+|-- docs/
+|   |-- ARCHITECTURE.md        # Esta especificação arquitetural
+|   `-- DEV.md                 # Guia de desenvolvimento, testes e build
+|-- scripts/
+|   `-- build-sea.mjs          # Automação do build de executável standalone (esbuild + SEA + postject)
 |-- src/
 |   |-- cli/
-|   |   `-- parser.js
+|   |   |-- effects.js         # Banner ASCII (figlet), animações (chalk-animation) e spinners (nanospinner)
+|   |   |-- interactive.js     # Menu guiado e confirmações interativas (inquirer) + detecção de TTY
+|   |   |-- parser.js          # Tokenização, normalização de comandos e listas por vírgula
+|   |   `-- theme.js           # Paleta de cores e gradientes (chalk + gradient-string)
 |   |-- constants/
-|   |   `-- errors.js
+|   |   `-- errors.js          # Catálogo imutável de mensagens de erro e avisos (Object.freeze)
 |   |-- controllers/
-|   |   `-- bookController.js
+|   |   `-- bookController.js  # Regras de negócio, validações e orquestração dos comandos
 |   |-- models/
-|   |   `-- Book.js
+|   |   `-- Book.js            # Entidade de domínio Book (id UUIDv4, normalização e verificação de vazio)
 |   `-- services/
-|       `-- storageServices.js
-`-- main.js
+|       `-- storageServices.js # Persistência assíncrona atômica e resolução multiplataforma de caminhos
+|-- tests/                     # Suíte de testes unitários e de integração (node --test)
+|-- main.js                    # Entry point (shebang, REPL, coordenação TTY/SEA e tratamento de erros críticos)
+|-- package.json               # Metadados, binários (openlib/OPENLIB), scripts e dependências
+`-- sea-config.json            # Configuração do blob Node SEA
 ```
+
+### Responsabilidade dos módulos
 
 | Componente | Responsabilidade |
 | --- | --- |
-| `main.js` | Entry point executável com shebang `#!/usr/bin/env node`; inicializa `node:readline/promises`, mantém o REPL `openlib> ` e coordena a entrada e saída do terminal. |
-| `src/cli/parser.js` | Separa o comando dos argumentos, normaliza o comando para comparação case-insensitive e roteia a solicitação ao controller. Trata a sintaxe das listas delimitadas por vírgula. |
-| `src/controllers/bookController.js` | Valida tipos e argumentos, aplica regras de negócio, coordena operações com modelos e armazenamento e retorna resultados ou erros adequados à CLI. |
-| `src/models/Book.js` | Representa um livro e seu comportamento de domínio por meio de `isEmpty()` e `getNormalized()`. |
-| `src/services/storageServices.js` | Lê e grava `data/books.json` de forma assíncrona usando `node:fs/promises`; resolve o caminho absoluto a partir de `import.meta.url`, cria o arquivo quando recebe `ENOENT` e hidrata registros em instâncias de `Book`. |
-| `src/constants/errors.js` | Expõe o catálogo centralizado e imutável de mensagens de erro e avisos com `Object.freeze`. |
-| `data/books.json` | Persistência local do acervo. O arquivo é inicializado automaticamente quando ainda não existe. |
+| `main.js` | Entry point executável (`#!/usr/bin/env node`). Detecta execução direta e modo SEA (`process.getBuiltinModule('sea')`), inicializa o REPL `openlib> ` com suporte a terminal interativo e pipes, gerencia a suspensão do `readline` ao delegar `stdin` ao `inquirer` e trata erros críticos de armazenamento (`StorageError`). |
+| `src/cli/parser.js` | Separa comando e argumentos, normaliza o comando para maiúsculas (case-insensitive) e faz parsing de listas delimitadas por vírgula, reportando argumentos vazios (`EMPTY_ARG_IN_LIST`). |
+| `src/cli/interactive.js` | Implementa o comando `MENU` (`select`, `checkbox`, `input`, `confirm`) e confirmações de remoção via `inquirer`. Reutiliza `executeCommand` para manter todas as regras de negócio centralizadas no controller. |
+| `src/cli/theme.js` | Encapsula estilos ANSI (`chalk`) e gradientes (`gradient-string`) respeitando a detecção automática de suporte a cores do terminal (`chalkInstance.level > 0`). |
+| `src/cli/effects.js` | Gera o banner ASCII (`figlet` com fonte `Standard` embutida para compatibilidade com SEA), executa animações curtas (`chalk-animation`) e spinners (`nanospinner`) apenas em terminais interativos. |
+| `src/controllers/bookController.js` | Valida parâmetros, aplica regras de negócio (unicidade de título, edição campo a campo, remoção automática de registro vazio, filtros e política *best-effort*), coordena `Book` e `storageServices` e formata a saída para o terminal. |
+| `src/models/Book.js` | Modela um livro com `id` (UUIDv4 via `node:crypto`) e seis campos textuais, expondo `isEmpty()` e `getNormalized()`. |
+| `src/services/storageServices.js` | Resolve o caminho gravável de `books.json` por sistema operacional (ou `OPENLIB_DATA_DIR`), lê/hidrata registros em instâncias de `Book`, inicializa o arquivo em `ENOENT` e persiste alterações de forma atômica. |
+| `src/constants/errors.js` | Expõe o catálogo congelado (`Object.freeze`) de mensagens de erro, validação e avisos de fluxo. |
 
 ## Fluxo de dados
 
 ```text
-+---------------------+
-| Terminal (Input)    |
-+----------+----------+
-           | linha de comando / respostas interativas
-           v
-+---------------------+
-| Parser              | tokeniza, normaliza comando e roteia
-+----------+----------+
-           |
-           v
-+---------------------+
-| Controller          | valida entradas e aplica regras de negócio
-+----------+----------+
-           |
-           v
-+---------------------+
-| Model: Book         | representa e normaliza dados de domínio
-+----------+----------+
-           |
-           v
-+---------------------+
-| StorageService      | leitura/escrita assíncrona
-+----------+----------+
-           |
-           v
-+---------------------+
-| data/books.json     | persistência local
-+---------------------+
++------------------------------------------+
+| Terminal (Input: REPL ou MENU interativo)|
++--------------------+---------------------+
+                     | linha de comando / respostas interativas
+                     v
++------------------------------------------+
+| CLI Layer (parser, interactive, theme,   |
+| effects)                                 |
++--------------------+---------------------+
+                     | { command, args } + contexto (rl, ui, theme, storage)
+                     v
++------------------------------------------+
+| Controller (bookController)              | validações e regras de negócio
++--------------------+---------------------+
+                     |
+                     v
++------------------------------------------+
+| Model (Book)                             | identidade e normalização de domínio
++--------------------+---------------------+
+                     |
+                     v
++------------------------------------------+
+| StorageService (storageServices)         | leitura/escrita atômica assíncrona
++--------------------+---------------------+
+                     |
+                     v
++------------------------------------------+
+| books.json (diretório do usuário / ENV)  | persistência local
++------------------------------------------+
 ```
 
-O fluxo de aplicação é `Terminal (Input) -> Parser -> Controller -> Model -> StorageService (JSON)`. A saída percorre o caminho de retorno até o terminal. O parser não aplica regras de persistência, e o serviço de armazenamento não decide regras de negócio.
+O parser não conhece regras de persistência, o `interactive.js` delega a execução de volta ao `bookController`, e o serviço de armazenamento não decide regras de negócio. As dependências (`storage`, `logger`, `theme`, `ui`, `rl`) são injetáveis em `runCli` e `executeCommand`, facilitando testes isolados.
 
 ## Modelo de dados e identidade
 
-Cada registro persistido contém somente os seguintes campos:
+Cada livro persistido no array JSON contém exatamente sete campos:
 
 ```json
 {
@@ -85,62 +105,88 @@ Cada registro persistido contém somente os seguintes campos:
 }
 ```
 
-- `id` é gerado com `randomUUID` de `node:crypto` e funciona como chave primária interna. A edição localiza o registro por esse identificador, evitando depender do título mutável.
-- `titulo` é obrigatório para cadastro; `autor`, `editora`, `paginas`, `anoLeitura` e `dataLancamento` são opcionais e salvos como `""` quando pulados com Enter.
-- Não existem campos de status ou categoria na V1.
-- A normalização usada em comparações e buscas de título é `trim().toLowerCase()`. Ela ignora caixa e espaços nas extremidades, sem alterar a grafia preservada no JSON.
-- `Book.getNormalized()` fornece a representação normalizada necessária às comparações; a apresentação e a persistência mantêm os valores originais digitados.
-- `Book.isEmpty()` permite identificar a condição de remoção automática no fluxo de edição: todos os seis campos de conteúdo vazios.
+- `id`: gerado automaticamente via `randomUUID()` de `node:crypto` quando ausente. Funciona como chave primária interna, permitindo renomear títulos na edição sem perder a identidade do registro.
+- `titulo`: único campo obrigatório para cadastro. Os cinco campos opcionais (`autor`, `editora`, `paginas`, `anoLeitura`, `dataLancamento`) são armazenados como `""` quando omitidos.
+- `Book.getNormalized()`: retorna `titulo.trim().toLowerCase()`, usado em buscas e checagens de duplicidade sem alterar a grafia original salva no JSON.
+- `Book.isEmpty()`: retorna `true` quando todos os seis campos de conteúdo estão vazios após `trim()`, acionando a remoção automática no fluxo de `EDIT`.
 
-## Inicialização, REPL e cancelamento
+## Inicialização, REPL e modo interativo (TTY vs. não-TTY)
 
-O entry point inicia a interface de linha de comando com `node:readline/promises` e exibe `openlib> ` até receber `QUIT` ou o encerramento da entrada. O parser aceita nomes de comandos em qualquer combinação de maiúsculas e minúsculas.
-
-Comandos que precisam de dados podem solicitar valores em prompts sequenciais. Em qualquer prompt, a entrada `:cancel` interrompe a operação em andamento, não persiste alterações daquela operação e retorna ao prompt principal. `QUIT` fecha a interface readline e encerra o programa.
+- **Detecção de terminal interativo**: `isInteractiveTerminal(input, output)` verifica `Boolean(input?.isTTY && output?.isTTY)`.
+- **Em modo interativo (TTY)**:
+  - Exibe o banner ASCII (`figlet` + gradiente) e uma breve animação de boas-vindas ao iniciar, e uma animação de despedida ao sair com `exitCode === 0`.
+  - Exibe spinners (`nanospinner`) em operações de leitura/gravação.
+  - Habilita o comando `MENU` e confirmações interativas no `DEL`.
+  - Antes de invocar prompts do `inquirer` (`MENU` ou confirmação de `DEL`), `main.js` suspende a interface `readline` (`prompt.suspend()`) para evitar conflito de leitura no `stdin`, recriando-a automaticamente na próxima pergunta do REPL.
+- **Em modo não interativo (pipes, redirecionamento, CI e testes)**:
+  - Animações, spinners, banner automático e confirmações de `DEL` são desativados.
+  - `createPromptInterface` mantém uma fila de linhas (`lineQueue`) para processar entradas em lote enviadas via pipe sem perder linhas.
+- **Cancelamento**: em qualquer prompt sequencial (`ADD`/`EDIT`), `:cancel` (ou `AbortError`/`ERR_USE_AFTER_CLOSE`) interrompe a operação sem salvar alterações. No `MENU`, `Ctrl+C` (`ExitPromptError`) retorna ao menu ou ao prompt `openlib> `.
 
 ## Especificação dos comandos
 
 | Comando | Parâmetros | Comportamento |
 | --- | --- | --- |
-| `ADD` | Opcional: `<título>` | Sem parâmetro, solicita título, autor, editora, número de páginas, ano de leitura e data de lançamento. Com título, valida a duplicidade antes dos prompts opcionais. Pressionar Enter nos campos opcionais salva como `""`. |
-| `EDIT` | Obrigatório: `<título>` | Localiza o livro e solicita título e campos opcionais em sequência, exibindo o valor atual. Enter mantém o valor atual e `-` substitui o valor por `""`. Rejeita título duplicado. Se todos os campos ficarem vazios ao salvar, remove o registro e emite `DELETED_NO_PARAM`. |
-| `SHOW` | Opcional: `<título1>, <título2>, ...` | Sem parâmetros, lista todos os registros em tabela; se o acervo estiver vazio, emite `EMPTY_LIBRARY`. Com parâmetros, exibe os livros encontrados. |
-| `FILTER` | Obrigatório: `<ano/data\|autor>` | Lista todos os títulos cadastrados que correspondem ao ano/data de leitura ou ao nome do autor informado. |
-| `DEL` | Um ou mais títulos separados por vírgula | Exige ao menos um título e remove os registros correspondentes. |
-| `INFO` | Obrigatório: `<título>` | Exibe todos os campos do livro localizado. |
-| `HELP` | Nenhum | Mostra comandos e exemplos de sintaxe. |
-| `CLEAR` | Nenhum | Limpa a tela do terminal. |
-| `QUIT` | Nenhum | Encerra o REPL e fecha readline. |
+| `MENU` | Nenhum | Abre o menu interativo com setas (`inquirer`) em terminais TTY; em modo não-TTY exibe aviso. |
+| `ADD` | Opcional: `<título>` | Sem parâmetro, solicita título e os 5 campos opcionais. Com título, valida unicidade antes dos prompts opcionais. Rejeita mais de um parâmetro (`TOO_MANY_PARAMS`) e título vazio (`MISSING_REQUIRED_FIELD`). |
+| `EDIT` | Obrigatório: `<título>` | Localiza o livro e solicita os 6 campos em sequência exibindo o valor atual. Enter mantém; `-` limpa (`""`). Rejeita título duplicado em outro livro (`IN_STORAGE`) e título vazio se ainda houver outros campos preenchidos (`MISSING_REQUIRED_FIELD`). Se todos os 6 campos ficarem vazios, remove o registro (`DELETED_NO_PARAM`). |
+| `SHOW` | Opcional: `<t1>, <t2>, ...` | Sem parâmetros, exibe tabela (`Título` e `Autor`) com todo o acervo ou `EMPTY_LIBRARY`. Com parâmetros, exibe os encontrados e reporta os ausentes em modo *best-effort*. |
+| `FILTER` | Obrigatório: `<ano/data\|autor>` | Aceita exatamente um critério (`NO_FILTER_PARAM` / `TOO_MANY_FILTER_PARAMS`). Combina correspondência de data de leitura (igualdade, sufixo `/<critério>` ou prefixo `<critério>-`) e busca parcial no autor (case-insensitive). |
+| `INFO` | Obrigatório: `<título>` | Exibe todos os 6 campos do livro localizado (campos vazios renderizados como `-`). |
+| `DEL` | Obrigatório: `<t1>, <t2>, ...` | Remove os títulos encontrados em modo *best-effort*. Em terminais TTY (fora do fluxo do `MENU`, que já confirma o lote), solicita confirmação antes de remover cada livro. |
+| `HELP` | Nenhum | Exibe lista formatada de comandos e dica do `:cancel`. |
+| `CLEAR` | Nenhum | Limpa a tela do terminal e, em modo interativo, redesenha o banner. |
+| `QUIT` | Nenhum | Encerra o loop do REPL e fecha a interface de leitura. |
 
-Os comandos `ADD`, `EDIT` e `INFO` aceitam no máximo um título como argumento de linha. `SHOW` e `DEL` usam listas de títulos separadas por vírgula. Um argumento vazio entre vírgulas, como em `DEL Livro A, , Livro B`, produz `EMPTY_ARG_IN_LIST`.
+### Política de lotes (*best-effort*)
 
-### Política de lotes
-
-`SHOW` e `DEL` usam política *best-effort*: cada título válido encontrado é processado e confirmado independentemente dos demais. Títulos inexistentes geram `CONTENT_NOT_FOUND`, sem cancelar o lote. Erros de sintaxe da lista, como argumento vazio entre vírgulas, são reportados como `EMPTY_ARG_IN_LIST`.
+Nos comandos `SHOW` e `DEL`, cada título válido da lista separada por vírgulas é processado independentemente. Títulos ausentes emitem `CONTENT_NOT_FOUND` sem abortar o restante do lote. Erros sintáticos na lista (ex.: `DEL Livro A, , Livro B` ou vírgula sobrando) são barrados no parser com `EMPTY_ARG_IN_LIST`.
 
 ## Catálogo de erros e avisos
 
-O catálogo em `src/constants/errors.js` é congelado com `Object.freeze`. Erros representam entrada inválida, violação de domínio ou falha sistêmica; avisos informam cancelamentos ou remoções que não são falhas.
+Definido em `src/constants/errors.js` e congelado com `Object.freeze`:
 
 | Código | Categoria | Condição |
 | --- | --- | --- |
 | `UNKNOWN_COMMAND` | Sintaxe | Comando não reconhecido. |
-| `NO_PARAM` | Sintaxe | `EDIT`, `DEL` ou `INFO` foi enviado sem os parâmetros obrigatórios. |
-| `TOO_MANY_PARAMS` | Sintaxe | Mais de um parâmetro foi enviado para `ADD`, `EDIT` ou `INFO`. |
-| `EMPTY_ARG_IN_LIST` | Sintaxe | Existe um argumento vazio em uma lista separada por vírgulas. |
-| `IN_STORAGE` | Domínio | Cadastro ou renomeação para um título já existente, após normalização. |
-| `CONTENT_NOT_FOUND` | Domínio | Livro solicitado não existe no armazenamento. Em lotes, aplica-se apenas aos itens ausentes. |
-| `EMPTY_LIBRARY` | Domínio | `SHOW` sem argumentos foi executado sem livros cadastrados. |
-| `MISSING_REQUIRED_FIELD` | Domínio | Tentativa de concluir `ADD` sem título. |
-| `DELETED_NO_PARAM` | Aviso de fluxo | A edição deixou título, autor e editora vazios, causando a remoção automática. |
-| `ACTION_CANCELED` | Aviso de fluxo | O usuário digitou `:cancel` durante um prompt interativo. |
-| `STORAGE_READ_FAIL` | Erro crítico de sistema | Falha ao ler ou interpretar o JSON, incluindo conteúdo corrompido. |
-| `STORAGE_WRITE_FAIL` | Erro crítico de sistema | Falha ao persistir alterações no disco. |
+| `NO_PARAM` | Sintaxe | `EDIT`, `DEL` ou `INFO` invocado sem parâmetros obrigatórios. |
+| `NO_FILTER_PARAM` | Sintaxe | `FILTER` invocado sem critério de filtro. |
+| `TOO_MANY_PARAMS` | Sintaxe | Mais de um parâmetro enviado para `ADD`, `EDIT` ou `INFO`. |
+| `TOO_MANY_FILTER_PARAMS` | Sintaxe | Mais de um critério enviado para `FILTER`. |
+| `EMPTY_ARG_IN_LIST` | Sintaxe | Argumento vazio detectado em lista separada por vírgulas. |
+| `IN_STORAGE` | Domínio | Cadastro ou renomeação para um título já existente (após normalização). |
+| `CONTENT_NOT_FOUND` | Domínio | Livro solicitado não existe no acervo. |
+| `NO_BOOKS_FOR_FILTER` | Domínio | Nenhum livro corresponde ao critério informado em `FILTER`. |
+| `EMPTY_LIBRARY` | Domínio | Acervo vazio ao executar `SHOW` (sem argumentos), `FILTER` ou ações dependentes no `MENU`. |
+| `MISSING_REQUIRED_FIELD` | Domínio | Tentativa de concluir `ADD` ou salvar `EDIT` (com outros campos preenchidos) sem título. |
+| `DELETED_NO_PARAM` | Aviso de fluxo | Edição deixou todos os seis campos vazios, removendo o registro automaticamente. |
+| `ACTION_CANCELED` | Aviso de fluxo | Operação cancelada pelo usuário (`:cancel`, recusa de confirmação ou `Ctrl+C`). |
+| `STORAGE_READ_FAIL` | Erro crítico | Falha ao ler/interpretar `books.json`, JSON corrompido ou estrutura fora do formato de array de objetos. |
+| `STORAGE_WRITE_FAIL` | Erro crítico | Falha ao gravar dados no disco ou caminho inválido. |
+| `STORAGE_PERMISSION_FAIL` | Erro crítico | Erro de permissão (`EACCES`, `EPERM`, `EROFS`) ao acessar o arquivo/diretório; orienta configurar `OPENLIB_DATA_DIR`. |
 
-Erros críticos de armazenamento devem ser comunicados explicitamente: não devem ser convertidos em sucesso nem ocultados por valores padrão silenciosos.
+Erros críticos lançam `StorageError`, são exibidos explicitamente ao usuário e encerram a CLI com `exitCode = 1`.
 
-## Persistência e tratamento de falhas
+## Persistência multiplataforma e escrita atômica
 
-O serviço resolve o caminho do arquivo com base na URL do módulo (`import.meta.url`), em vez de depender do diretório de trabalho atual. Operações de arquivo são assíncronas. Se o arquivo não existir (`ENOENT`), cria o armazenamento inicial vazio; outros erros de leitura e falhas de escrita são reportados como `STORAGE_READ_FAIL` e `STORAGE_WRITE_FAIL`, respectivamente.
+O módulo `src/services/storageServices.js` resolve o caminho de dados de forma independente do diretório de instalação (essencial para executáveis SEA e instalações globais):
 
-Ao carregar os registros, o serviço transforma cada objeto JSON em uma instância de `Book`, mantendo o comportamento de domínio disponível após a leitura. A escrita serializa os livros para o formato JSON definido nesta especificação.
+1. Se `OPENLIB_DATA_DIR` estiver definida, usa `<OPENLIB_DATA_DIR>/books.json`.
+2. Caso contrário, resolve o diretório de dados padrão do usuário:
+   - **Windows**: `%LOCALAPPDATA%\openlib\books.json` (fallback: `<homedir>\AppData\Local\openlib\books.json`).
+   - **macOS**: `$XDG_DATA_HOME/openlib/books.json` (se absoluto) ou `<homedir>/Library/Application Support/openlib/books.json`.
+   - **Linux / outros POSIX**: `$XDG_DATA_HOME/openlib/books.json` (se absoluto) ou `<homedir>/.local/share/openlib/books.json`.
+
+### Garantias de integridade
+- **Inicialização automática**: quando `books.json` não existe (`ENOENT`), cria o diretório (permissão `0o700`) e inicializa o arquivo com `[]`.
+- **Escrita atômica**: `saveBooks` escreve primeiro em um arquivo temporário único (`.books.json.<pid>.<uuid>.tmp` com `flag: 'wx'` e `mode: 0o600`) e substitui o destino via `fs.rename`. Em caso de locks transitórios no Windows (ex.: pastas sincronizadas pelo OneDrive com `EPERM`/`EBUSY`/`EACCES`), aplica fallback controlado com `fs.writeFile` e remove o temporário.
+- **Validação de entrada e hidratação**: valida caminhos (rejeita vazios ou contendo `\0`), verifica se o JSON é um array de objetos simples e hidrata cada item em uma instância de `Book`.
+
+## Empacotamento e distribuição (Node SEA)
+
+Para distribuir o OPENLIB sem exigir Node.js instalado no computador do usuário, o projeto usa **Node.js Single Executable Applications (SEA)**:
+
+- **Bundle único**: `scripts/build-sea.mjs` empacota `main.js` em CommonJS (`dist/openlib.cjs`) com `esbuild`.
+- **Fonte ASCII embutida**: `src/cli/effects.js` importa `figlet/importable-fonts/Standard.js` diretamente, evitando leituras de arquivos `.flf` em disco que falhariam dentro de um binário SEA.
+- **Detecção de entrada**: `main.js` verifica `process.getBuiltinModule?.('sea')?.isSea?.()` para executar `runCli()` automaticamente quando rodado como binário compilado, preservando a possibilidade de importar `runCli` em testes sem efeitos colaterais.
+- **CI/CD**: `.github/workflows/release.yml` valida a suíte `npm test`, gera os binários para Windows (`x64`), Linux (`x64`) e macOS (`arm64`), executa smoke tests isolados com `OPENLIB_DATA_DIR` e publica os artefatos com `checksums.txt` (SHA-256).

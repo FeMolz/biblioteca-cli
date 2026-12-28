@@ -1,43 +1,88 @@
 # 📚 OPENLIB
 
-Uma biblioteca pessoal rápida e leve que roda direto no terminal. Use o OPENLIB para catalogar, consultar, editar e organizar suas leituras localmente, sem precisar de internet ou configurações complexas.
+Uma biblioteca pessoal rápida, leve e interativa que roda direto no terminal. Use o **OPENLIB** para catalogar, consultar, filtrar, editar e organizar suas leituras localmente, sem precisar de internet ou configurações complexas.
 
-- Leve, sem dependências pesadas.
-- Seus dados ficam locais e privados.
-- Interface interativa simples e rápida.
-- Acesso pelo terminal de qualquer pasta após a instalação global.
+- **Privacidade total**: seus dados ficam salvos localmente no seu computador.
+- **Fácil de usar**: escolha entre digitar comandos rápidos ou navegar pelo **menu interativo com setas** (`MENU`).
+- **Visual agradável**: interface colorida com banner, indicadores de carregamento e confirmações de segurança.
+- **Pronto para usar**: disponível como executável pronto para **Windows**, **Linux** e **macOS** (sem precisar instalar Node.js) ou via código-fonte.
 
-## 🧰 Pré-requisitos
+---
 
-- Node.js (versão 18 ou superior recomendada).
-- Git.
+## 🚀 Instalação
 
-## 🚀 Instalação global
+### Opção 1: Executável pronto (Recomendado — sem instalar Node.js)
 
-1. Clone o repositório e entre na pasta do projeto. O endereço abaixo corresponde ao repositório atual; se ele for renomeado para `OPENLIB`, ajuste o link para `https://github.com/FeMolz/OPENLIB.git`.
+Baixe a versão mais recente na página de [**Releases no GitHub**](https://github.com/FeMolz/biblioteca-cli/releases):
 
+#### Windows (x64)
+1. Baixe o arquivo `openlib-windows-x64.exe`.
+2. Dê um duplo clique no arquivo ou execute pelo PowerShell / Prompt de Comando:
+   ```powershell
+   .\openlib-windows-x64.exe
+   ```
+   > **Dica:** para rodar digitando apenas `openlib` de qualquer pasta, renomeie o arquivo para `openlib.exe` e adicione a pasta onde ele está ao `PATH` do Windows.
+
+#### Linux (x64)
+1. Baixe o arquivo `openlib-linux-x64.tar.gz`.
+2. Extraia e execute no terminal:
+   ```bash
+   tar -xzf openlib-linux-x64.tar.gz
+   chmod +x openlib
+   ./openlib
+   ```
+   > **Dica:** para executar de qualquer pasta, mova o binário para `/usr/local/bin`:
+   > ```bash
+   > sudo mv openlib /usr/local/bin/openlib
+   > ```
+
+#### macOS (Apple Silicon / arm64)
+1. Baixe o arquivo `openlib-macos-arm64.tar.gz`.
+2. Extraia e execute no terminal:
+   ```bash
+   tar -xzf openlib-macos-arm64.tar.gz
+   chmod +x openlib
+   ./openlib
+   ```
+   > **Nota:** caso o macOS bloqueie a primeira execução por ser um aplicativo baixado da internet, permita a execução em **Ajustes do Sistema → Privacidade e Segurança** ou remova a quarentena com `xattr -d com.apple.quarantine ./openlib`.
+
+*(Cada release também inclui um arquivo `checksums.txt` com hashes SHA-256 para verificação opcional dos downloads.)*
+
+---
+
+### Opção 2: Instalação via Node.js (Código-fonte)
+
+Se você já usa Node.js e prefere instalar o comando globalmente a partir do repositório:
+
+**Pré-requisitos:** [Node.js](https://nodejs.org/) (versão 22 ou superior recomendada) e [Git](https://git-scm.com/).
+
+1. Clone o repositório e entre na pasta do projeto:
    ```bash
    git clone https://github.com/FeMolz/biblioteca-cli.git
    cd biblioteca-cli
    ```
-
-2. Registre o comando globalmente:
-
+2. Instale as dependências e registre o comando globalmente:
    ```bash
+   npm install
    npm link
    ```
-
-3. Abra uma nova janela do CMD, PowerShell ou Terminal e inicie o programa:
-
-   ```text
-   OPENLIB
+3. Abra o terminal em qualquer pasta e inicie o programa:
+   ```bash
+   openlib
    ```
+   *(Você também pode iniciar digitando `OPENLIB`.)*
 
-   O comando não depende da pasta atual do terminal.
+---
 
 ## 📖 Primeiros passos
 
-Ao iniciar, você verá o prompt `openlib> `. Digite um comando e pressione Enter. Nos exemplos abaixo, as linhas de prompt e resposta representam uma sessão interativa:
+Ao abrir o OPENLIB, você verá o banner inicial e o prompt `openlib> `.
+
+### Modo mais fácil: Menu interativo (`MENU`)
+Se preferir não decorar comandos, digite `MENU` e pressione Enter. Você poderá navegar pelas opções usando as **setas do teclado** e **Enter** (pressione `Ctrl+C` a qualquer momento para voltar ao prompt).
+
+### Usando comandos diretos
+Os comandos não diferenciam maiúsculas de minúsculas. Veja um exemplo de sessão:
 
 ```text
 openlib> ADD
@@ -87,44 +132,64 @@ Ano de leitura []: 2026
 Data de lançamento []: 1937
 Livro atualizado.
 
-openlib> ADD
-Título: :cancel
-Operação cancelada pelo usuário.
-
 openlib> DEL O Hobbit
+? Remover "O Hobbit"? Yes
 Livro "O Hobbit" removido.
 
 openlib> QUIT
 ```
 
-No `ADD`, apenas o **Título** é obrigatório; os campos opcionais (`Autor`, `Editora`, `Número de páginas`, `Ano de leitura` e `Data de lançamento`) podem ser pulados pressionando **Enter** e ficam salvos como vazios até uma futura edição. Durante a edição (`EDIT`), pressione **Enter** para manter o valor atual ou digite **-** para apagar o campo. Para interromper qualquer ação durante uma pergunta, digite `:cancel`; você volta ao prompt sem salvar aquela alteração.
+### Dicas rápidas
+- **Campos opcionais (`ADD`)**: apenas o **Título** é obrigatório. Pressione **Enter** para pular qualquer outro campo.
+- **Edição (`EDIT`)**: pressione **Enter** para manter o valor atual ou digite **`-`** para apagar o conteúdo de um campo. Se todos os campos ficarem vazios, o livro é removido automaticamente.
+- **Cancelar a qualquer momento**: digite **`:cancel`** durante qualquer pergunta para cancelar a operação sem salvar.
+- **Vários livros de uma vez**: `SHOW` e `DEL` aceitam vários títulos separados por vírgula (ex.: `SHOW Duna, O Hobbit`).
+
+---
 
 ## ⚡ Guia rápido de comandos
 
 | Comando | O que faz | Exemplo |
 | --- | --- | --- |
-| `ADD` | Adiciona um livro (campos opcionais podem ser pulados com Enter). | `ADD` ou `ADD O Hobbit` |
-| `SHOW` | Lista o acervo ou procura livros pelo título. | `SHOW` ou `SHOW Duna` |
-| `FILTER` | Lista os títulos dos livros filtrados por ano/data de leitura ou nome do autor. | `FILTER 2026` ou `FILTER William Gibson` |
-| `INFO` | Mostra todos os detalhes de um livro. | `INFO O Hobbit` |
-| `EDIT` | Edita um livro cadastrado. | `EDIT O Hobbit` |
-| `DEL` | Remove um ou mais livros. | `DEL O Hobbit` |
-| `HELP` | Exibe a ajuda dos comandos. | `HELP` |
+| `MENU` | Abre o menu interativo guiado por setas. | `MENU` |
+| `ADD` | Cadastra um novo livro. | `ADD` ou `ADD O Hobbit` |
+| `SHOW` | Lista todo o acervo ou busca títulos específicos. | `SHOW` ou `SHOW Duna, O Hobbit` |
+| `FILTER` | Filtra títulos por ano/data de leitura ou nome do autor. | `FILTER 2026` ou `FILTER Tolkien` |
+| `INFO` | Exibe todos os detalhes de um livro. | `INFO Duna` |
+| `EDIT` | Edita os dados de um livro cadastrado. | `EDIT Duna` |
+| `DEL` | Remove um ou mais livros (com confirmação no terminal interativo). | `DEL O Hobbit` |
+| `HELP` | Exibe a ajuda com todos os comandos. | `HELP` |
 | `CLEAR` | Limpa a tela do terminal. | `CLEAR` |
-| `QUIT` | Fecha o OPENLIB. | `QUIT` |
+| `QUIT` | Encerra o OPENLIB. | `QUIT` |
 
-`SHOW` e `DEL` aceitam vários livros de uma vez, separados por vírgula. Por exemplo: `SHOW Duna, Neuromancer`.
+---
 
-## 🛠️ Para desenvolvedores
+## 💾 Onde meus livros ficam salvos?
 
-Para conhecer a arquitetura ou contribuir com o projeto, consulte [docs/DEV.md](docs/DEV.md) e [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+O OPENLIB salva seu acervo automaticamente em um arquivo `books.json` dentro da pasta de dados do seu usuário:
+
+- **Windows**: `%LOCALAPPDATA%\openlib\books.json`
+- **Linux**: `~/.local/share/openlib/books.json` (ou `$XDG_DATA_HOME/openlib/books.json`)
+- **macOS**: `~/Library/Application Support/openlib/books.json`
+
+Se quiser salvar seu acervo em outra pasta (por exemplo, para backup ou sincronização), defina a variável de ambiente `OPENLIB_DATA_DIR` apontando para o diretório desejado.
+
+---
 
 ## 🗑️ Desinstalação
 
-Para remover o comando global, execute na pasta do projeto:
+- **Se usou o executável pronto**: basta apagar o arquivo executável baixado.
+- **Se instalou via `npm link`**: execute na pasta do projeto:
+  ```bash
+  npm unlink -g
+  ```
+- **Para apagar também o seu acervo**: remova a pasta `openlib` no caminho de dados do seu sistema (indicado na seção anterior).
 
-```bash
-npm unlink -g
-```
+---
 
-Isso remove o link global, mas não apaga os arquivos do projeto nem o acervo local. Se também quiser remover o acervo, apague a pasta `data/` do projeto.
+## 🛠️ Documentação para desenvolvedores
+
+Tem interesse em contribuir, rodar os testes, gerar executáveis ou entender como o OPENLIB funciona por dentro? Acesse os guias especializados:
+
+- [**Guia de Desenvolvimento (docs/DEV.md)**](docs/DEV.md) — configuração do ambiente, execução de testes, geração de binários (Node SEA), fluxo de releases e referência detalhada dos comandos.
+- [**Arquitetura do Sistema (docs/ARCHITECTURE.md)**](docs/ARCHITECTURE.md) — estrutura de módulos, fluxo de dados, modelo de domínio, catálogo de erros, persistência atômica multiplataforma e empacotamento.
