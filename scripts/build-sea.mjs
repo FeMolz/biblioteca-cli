@@ -104,6 +104,7 @@ async function buildSea() {
     platform: 'node',
     format: 'cjs',
     outfile: bundlePath,
+    logOverride: { 'empty-import-meta': 'silent' },
   });
 
   console.log('2/5 Gerando blob SEA...');

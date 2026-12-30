@@ -78,7 +78,7 @@ jobs:
         shell: bash
         run: |
           tmp="$(mktemp -d)"
-          OPENLIB_DATA_DIR="$tmp" printf "SHOW\nQUIT\n" | ./dist/openlib
+          printf "SHOW\nQUIT\n" | OPENLIB_DATA_DIR="$tmp" ./dist/openlib
           test -f "$tmp/books.json"
 
       - name: Preparar asset da release (Windows)
@@ -114,7 +114,7 @@ jobs:
 
       - name: Gerar checksums SHA-256
         working-directory: release-assets
-        run: sha256sum * > checksums.txt
+        run: sha256sum openlib-* > checksums.txt
 
       - uses: softprops/action-gh-release@v2
         with:
